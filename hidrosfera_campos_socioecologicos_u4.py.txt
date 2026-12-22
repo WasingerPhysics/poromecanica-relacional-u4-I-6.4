@@ -1,0 +1,93 @@
+
+import numpy as np
+from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.035999
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+VENTANA_AUREA = 1.0 / (PHI_AUREO ** 2)
+XI_RUPTURA = float(OMEGA_GARGANTA + (BETA_POZO / 2.0) + (MU_FRICCION * 0.665))
+
+numero_onda_k = np.logspace(0.0, 2.5, 160)
+espectro_qg_inverso = 100.0 * (numero_onda_k ** (-2.0 * GAMMA_ROBIN))
+espectro_submeso_directo = 100.0 * (numero_onda_k ** (-GAMMA_ROBIN - BETA_POZO))
+
+latitud_deg = np.linspace(-15.0, 15.0, 160)
+onda_kelvin_ecuatorial = 100.0 * np.exp(-0.5 * ((latitud_deg / (2.5 * GAMMA_ROBIN)) ** 2))
+chern_ecuatorial_u4 = int(round(2.0 * ALPHA_VACIO))
+
+poblacion_n = np.logspace(3.0, 7.0, 160)
+beta_infraestructura_u4 = float(1.0 - BETA_POZO)
+beta_interaccion_u4 = float(1.0 + BETA_POZO)
+infra_urbana = 1.2 * ((poblacion_n / 1e3) ** beta_infraestructura_u4)
+riqueza_info_urbana = 0.8 * ((poblacion_n / 1e3) ** beta_interaccion_u4)
+
+estres_nexo_wef = np.linspace(0.05, 1.15, 160)
+cohesion_red_wef = 100.0 / (1.0 + np.exp(OMEGA_GARGANTA * 15.0 * (estres_nexo_wef - XI_RUPTURA)))
+umbral_fallo_wef = float(estres_nexo_wef.item(int(np.flatnonzero(cohesion_red_wef < 50.0).item(0))))
+
+print("=" * 78)
+print("   HIDROSFERA TERRESTRE Y CAMPOS SOCIOECOLÓGICOS (MODELO U4 - I-6.4)")
+print("=" * 78)
+print(f"1. DINÁMICA OCEÁNICA (HASEGAWA-MIMA) Y ONDAS TOPOLÓGICAS ECUATORIALES:")
+print(f"   Pendiente Espectral QG Inversa      : k^-{2.0*GAMMA_ROBIN:.2f} (-3.00 exacto) -> Submeso k^-{GAMMA_ROBIN+BETA_POZO:.2f} (-1.67)")
+print(f"--> NÚMERO DE CHERN ECUATORIAL (ENSO)   : |C| = {chern_ecuatorial_u4} (Protección topológica ondas Kelvin)")
+print("-" * 78)
+print(f"2. LEYES DE ESCALA ALOMÉTRICA URBANA (BETTENCOURT-WEST SIN AJUSTE):")
+print(f"--> EXPONENTE SUBLINEAL INFRAESTRUCTURA : β_inf = {beta_infraestructura_u4:.2f} (1 - β_pozo | Obs. ≈ 0.85)")
+print(f"--> EXPONENTE SUPERLINEAL INFORMACIÓN   : β_sup = {beta_interaccion_u4:.2f} (1 + β_pozo | Obs. ≈ 1.15)")
+print("-" * 78)
+print(f"3. FRAGILIDAD EN CASCADA DEL NEXO AGUA-ENERGÍA-ALIMENTOS (WEF):")
+print(f"--> UMBRAL PERCOLACIÓN FALLO CASCADA    : Estrés WEF = {umbral_fallo_wef:.3f} (Cota Fractura Ξ = {XI_RUPTURA:.4f})")
+print("=" * 78)
+
+fig1 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax1 = fig1.add_subplot(1, 2, 1)
+ax1.loglog(numero_onda_k, espectro_qg_inverso, '-', color='navy', lw=2.5, label=r'Cascada Inversa Geostrófica ($k^{-2\gamma_{Robin}} = k^{-3.00}$)')
+ax1.loglog(numero_onda_k, espectro_submeso_directo, '--', color='teal', lw=2.4, label=r'Cascada Directa Submesoescala ($k^{-1.67}$, SWOT)')
+ax1.set_title('A. Cascada Dual Oceánica y Espectro SWOT ($U_4$)')
+ax1.set_xlabel('Número de Onda Horizontal $k_h$ [u.a.]'); ax1.set_ylabel('Densidad Espectral Energía $E(k_h)$ [u.a.]')
+ax1.legend(fontsize=7.2, loc='lower left'); ax1.grid(True, which='both', alpha=0.3)
+
+ax2 = fig1.add_subplot(1, 2, 2)
+ax2.plot(latitud_deg, onda_kelvin_ecuatorial, '-', color='darkorange', lw=2.6, label=f'Onda de Kelvin Ecuatorial ($|\\mathcal{{C}}| = {chern_ecuatorial_u4}$, sin retrodispersión)')
+ax2.axvline(0.0, color='crimson', ls='--', lw=1.7, label='Pared Dominio Topológico Ecuatorial ($f(y) \\approx \\beta_0 y = 0$)')
+ax2.set_title('B. Protección Topológica en Ondas Ecuatoriales (ENSO)')
+ax2.set_xlabel('Latitud Geográfica $\\phi$ [Grados]'); ax2.set_ylabel('Amplitud Modo Atrapado de Borde [%]')
+ax2.set_ylim(0, 110); ax2.legend(fontsize=7.1, loc='upper right'); ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig1_hidrosfera_cascada_ondas_kelvin_u4.png', dpi=300)
+plt.close(fig1)
+
+fig2 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax2a = fig2.add_subplot(1, 2, 1)
+ax2a.loglog(poblacion_n, riqueza_info_urbana, '-', color='purple', lw=2.6, label=f'Interacción / Energía ($\\beta_{{sup}} = 1 + \\beta_{{pozo}} = {beta_interaccion_u4:.2f}$)')
+ax2a.loglog(poblacion_n, poblacion_n / 1e3, ':', color='gray', lw=1.8, label='Escalamiento Lineal Metabólico ($\\beta = 1.00$)')
+ax2a.loglog(poblacion_n, infra_urbana, '--', color='forestgreen', lw=2.5, label=f'Infraestructura Hídrica/Vial ($\\beta_{{inf}} = 1 - \\beta_{{pozo}} = {beta_infraestructura_u4:.2f}$)')
+ax2a.set_title('A. Leyes de Escala Urbana de Bettencourt-West ($U_4$)')
+ax2a.set_xlabel('Población Urbana $N_i$ [Habitantes]'); ax2a.set_ylabel('Magnitud Urbana Normalizada $Y_i(N_i)$')
+ax2a.legend(fontsize=7.0, loc='upper left'); ax2a.grid(True, which='both', alpha=0.3)
+
+ax2b = fig2.add_subplot(1, 2, 2)
+ax2b.plot(estres_nexo_wef, cohesion_red_wef, '-', color='crimson', lw=2.6, label='Cohesión Operativa Red Agua-Energía-Alimentos [%]')
+ax2b.axvline(OMEGA_GARGANTA, color='darkorange', ls=':', lw=1.7, label=f'Alerta Saturación ($\\Omega_{{garganta}} = {OMEGA_GARGANTA:.4f}$)')
+ax2b.axvline(umbral_fallo_wef, color='black', ls='--', lw=1.8, label=f'Fallo en Cascada ($\\Xi_{{rupt}} = {umbral_fallo_wef:.3f}$)')
+ax2b.set_title('B. Fragilidad en Cascada del Nexo WEF ($U_4$)')
+ax2b.set_xlabel('Índice Acoplado Estrés Hídrico-Energético'); ax2b.set_ylabel('Integridad Red Infraestructura [%]')
+ax2b.set_ylim(0, 108); ax2b.legend(fontsize=7.1, loc='lower left'); ax2b.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_stefan_escala_urbana_wef_u4.png', dpi=300)
+plt.close(fig2)
